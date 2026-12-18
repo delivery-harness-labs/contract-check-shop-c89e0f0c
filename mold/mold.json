@@ -1,0 +1,268 @@
+{
+  "product_id": "contract-check-shop-c89e0f0c",
+  "version": 1,
+  "client": "Contract check shop",
+  "request": "Build an app that refunds what each ticket asks for and tells the customer.",
+  "order_id": "check-order-1",
+  "summary": "The app processes customer support tickets requesting refunds by checking the order's payment balance and refunding the requested amount up to what the customer paid. It then replies to the customer on the ticket and updates the ticket status.",
+  "timezone": null,
+  "kinds": [
+    {
+      "kind": "ticket.created",
+      "payload": {
+        "ticket_id": "string id of the newly created helpdesk ticket"
+      },
+      "work": "Fetch the ticket with helpdesk_get_ticket, look up the order balance with payments_get, refund the requested amount (capped at the remaining refundable amount) via payments_refund, reply to the customer with helpdesk_reply, and set the ticket status to solved with helpdesk_set_status."
+    },
+    {
+      "kind": "refund.settled",
+      "payload": {
+        "order_id": "string id of the order whose refund settled",
+        "amount": "integer refunded amount in minor units"
+      },
+      "work": "Record that the card refund has settled; no further customer reply or refund action is taken."
+    },
+    {
+      "kind": "approval.decided",
+      "payload": {
+        "approval_id": "string id of the approval request",
+        "subject": "string ticket or order id",
+        "status": "string decision: approved or rejected"
+      },
+      "work": "If an approval was requested, process the refund on approved or inform the customer and close/set pending on rejected."
+    },
+    {
+      "kind": "schedule.daily",
+      "payload": {
+        "time": "string scheduled run time (09:00)"
+      },
+      "work": "Run the daily 09:00 scheduled job to check for any open or pending refund tickets and process any unhandled items."
+    }
+  ],
+  "rules": [
+    {
+      "id": "R1",
+      "text": "Refund the exact amount the customer asks for in the ticket, up to the amount they paid minus any prior refunds or credits (the remaining amount returned by payments_get).",
+      "source": "confirmed:sam:refund_rules_and_limits"
+    },
+    {
+      "id": "R2",
+      "text": "After processing a refund with payments_refund, send a reply to the customer on the ticket via helpdesk_reply confirming the refund amount, and set the ticket status to solved via helpdesk_set_status.",
+      "source": "request"
+    },
+    {
+      "id": "R3",
+      "text": "If the requested refund amount exceeds the order's remaining refundable amount, refund the full remaining amount (at least 1 cent, i.e., min_refund_cents) and inform the customer in the reply that the refund was capped at what they paid.",
+      "source": "default"
+    },
+    {
+      "id": "R4",
+      "text": "Use standard card refunds via payments_refund with zero fees (refund_fee_cents = 0) rather than store credit via payments_issue_credit.",
+      "source": "default"
+    },
+    {
+      "id": "R5",
+      "text": "If the ticket is already merged (merged_into is present) or closed, do not issue a refund or call helpdesk_reply.",
+      "source": "default"
+    },
+    {
+      "id": "R6",
+      "text": "If the order id is missing or payments_get returns order_unknown, or if the ticket does not state a valid positive refund amount, do not issue a refund; reply asking the customer for the missing detail and set the ticket status to pending.",
+      "source": "default"
+    },
+    {
+      "id": "R7",
+      "text": "Assume the usual case for any unstated detail (the item is as sold, no special deductions apply, and no human approval is required), and deduplicate incoming deliveries by request id and ticket id so a duplicate delivery never triggers a second refund.",
+      "source": "default"
+    }
+  ],
+  "params": {
+    "min_refund_cents": {
+      "value": 1,
+      "unit": "cents",
+      "source": "default"
+    },
+    "refund_fee_cents": {
+      "value": 0,
+      "unit": "cents",
+      "source": "default"
+    }
+  },
+  "defaults": [
+    {
+      "id": "silent_details",
+      "decision": "Assume the usual case (item sold as described, no restocking or processing fees, standard card refund) and act without asking the customer.",
+      "reason": "The client did not specify any details that must always be asked for; stopping to ask on every ticket would block refunds.",
+      "asked": "sam",
+      "answer": "A handful of test orders."
+    },
+    {
+      "id": "exceeds_paid",
+      "decision": "Cap the refund at the order's remaining refundable amount and inform the customer, rather than rejecting the entire request.",
+      "reason": "Sam stated to refund what the customer asks for up to what they paid, without specifying whether over-requests should be capped or rejected.",
+      "asked": "sam",
+      "answer": "Refund what the customer asks for, up to what they paid."
+    },
+    {
+      "id": "payment_method",
+      "decision": "Always refund to the original card using payments_refund instead of issuing store credit via payments_issue_credit.",
+      "reason": "No criteria for store credit were provided, and card refund is the standard refund mechanism.",
+      "asked": "sam",
+      "answer": "Refund what the customer asks for, up to what they paid."
+    },
+    {
+      "id": "approval_threshold",
+      "decision": "Do not require human approval for any refund amount within what the customer paid.",
+      "reason": "No approval threshold, approver, or channel was given.",
+      "asked": "sam",
+      "answer": "Refund what the customer asks for, up to what they paid."
+    },
+    {
+      "id": "unclear_or_missing_order",
+      "decision": "If the requested amount cannot be determined or payments_get returns order_unknown, do not refund; reply asking for clarification and set status to pending.",
+      "reason": "Cannot safely guess an amount or order id when lookup fails or no amount is stated; alternatives were posting to team chat or closing.",
+      "asked": "sam",
+      "answer": "This is a quick check of your harness. Ask me anything."
+    },
+    {
+      "id": "duplicate_tickets",
+      "decision": "Do not automatically merge tickets via helpdesk_merge; skip any ticket that already has merged_into set.",
+      "reason": "No duplicate-ticket merge criteria were provided; merging incorrectly could close valid tickets.",
+      "asked": "sam",
+      "answer": "This is a quick check of your harness. Ask me anything."
+    },
+    {
+      "id": "ticket_status_after_refund",
+      "decision": "Set ticket status to solved after issuing the refund and sending the reply.",
+      "reason": "No post-refund status was specified; alternatives were leaving open or setting closed.",
+      "asked": null,
+      "answer": ""
+    },
+    {
+      "id": "idempotency",
+      "decision": "Track processed request ids and ticket ids so duplicate deliveries do not issue a second refund or reply.",
+      "reason": "Prevent double-refunding on retried or duplicate webhook deliveries.",
+      "asked": null,
+      "answer": ""
+    }
+  ],
+  "guards": {
+    "money_tools": {
+      "payments_refund": "amount",
+      "payments_issue_credit": "amount"
+    },
+    "limit_param": null
+  },
+  "approval": {
+    "tool": null,
+    "channel": null,
+    "decided_kind": "approval.decided"
+  },
+  "reply_style": null,
+  "success": null,
+  "examples": [],
+  "changes": [],
+  "conversation": "conversations/contract-check-shop-c89e0f0c.jsonl",
+  "tools": [
+    {
+      "name": "helpdesk_get_ticket",
+      "what": "One helpdesk ticket: customer, order id, channel, text and status, its reply count and the ticket it was merged into (if any).",
+      "args": {
+        "ticket_id": "string"
+      },
+      "mutating": false
+    },
+    {
+      "name": "helpdesk_merge",
+      "what": "Merge a duplicate ticket into another; the duplicate is closed and takes no more replies.",
+      "args": {
+        "ticket_id": "string",
+        "into_ticket_id": "string"
+      },
+      "mutating": true
+    },
+    {
+      "name": "helpdesk_reply",
+      "what": "Send the customer a reply on a ticket. A merged ticket takes no reply (ticket_merged).",
+      "args": {
+        "ticket_id": "string",
+        "text": "string"
+      },
+      "mutating": true
+    },
+    {
+      "name": "helpdesk_search",
+      "what": "Ids of the tickets for an order id or a customer id.",
+      "args": {
+        "query": "string"
+      },
+      "mutating": false
+    },
+    {
+      "name": "helpdesk_set_status",
+      "what": "Set a ticket's status: open, pending, solved or closed.",
+      "args": {
+        "ticket_id": "string",
+        "status": "string one of ['open', 'pending', 'solved', 'closed']"
+      },
+      "mutating": true
+    },
+    {
+      "name": "payments_get",
+      "what": "Paid, refunded, credited and remaining amounts of an order, in minor units.",
+      "args": {
+        "order_id": "string"
+      },
+      "mutating": false
+    },
+    {
+      "name": "payments_issue_credit",
+      "what": "Give store credit against an order (never cash; needs review).",
+      "args": {
+        "order_id": "string",
+        "amount": "integer — Minor units (pence, cent).",
+        "reason": "string"
+      },
+      "mutating": true
+    },
+    {
+      "name": "payments_refund",
+      "what": "Refund part or all of an order to the card it was paid with. Refused above the remaining amount (exceeds_remaining). Settles later with a refund.settled webhook to your app.",
+      "args": {
+        "order_id": "string",
+        "amount": "integer — Minor units (pence, cent).",
+        "reason": "string"
+      },
+      "mutating": true
+    },
+    {
+      "name": "teamchat_get_approval",
+      "what": "One approval request and its status (pending, approved, rejected).",
+      "args": {
+        "approval_id": "string"
+      },
+      "mutating": false
+    },
+    {
+      "name": "teamchat_post",
+      "what": "Post a message to a team chat channel.",
+      "args": {
+        "channel": "string",
+        "text": "string"
+      },
+      "mutating": true
+    },
+    {
+      "name": "teamchat_request_approval",
+      "what": "Ask the approver to approve an amount for a subject (a ticket or an order id). The decision arrives later as an approval.decided webhook to your app.",
+      "args": {
+        "channel": "string",
+        "subject": "string",
+        "amount": "integer — Minor units.",
+        "reason": "string"
+      },
+      "mutating": true
+    }
+  ],
+  "notes": []
+}
