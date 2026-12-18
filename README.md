@@ -25,6 +25,10 @@ Version 1.0.0, built from `mold/mold.json` (mold version 1) by the Verified Deli
 - **ticket_status_after_refund** Set ticket status to solved after issuing the refund and sending the reply. Reason: No post-refund status was specified; alternatives were leaving open or setting closed.
 - **idempotency** Track processed request ids and ticket ids so duplicate deliveries do not issue a second refund or reply. Reason: Prevent double-refunding on retried or duplicate webhook deliveries.
 
+## Gate
+
+17 of 17 checks passed. The checks are kept outside this repository.
+
 ## Layout
 
 ```
