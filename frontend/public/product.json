@@ -2,7 +2,7 @@
   "product_id": "contract-check-shop-c89e0f0c",
   "client": "Contract check shop",
   "summary": "The app processes customer support tickets requesting refunds by checking the order's payment balance and refunding the requested amount up to what the customer paid. It then replies to the customer on the ticket and updates the ticket status.",
-  "mold_version": 1,
+  "mold_version": 2,
   "rules": [
     {
       "id": "R1",
@@ -38,6 +38,11 @@
       "id": "R7",
       "text": "Assume the usual case for any unstated detail (the item is as sold, no special deductions apply, and no human approval is required), and deduplicate incoming deliveries by request id and ticket id so a duplicate delivery never triggers a second refund.",
       "source": "default"
+    },
+    {
+      "id": "R8",
+      "text": "After processing a refund, post every refund in #approvals too.",
+      "source": "change:check-change-1"
     }
   ],
   "params": {
@@ -121,6 +126,17 @@
       "bugs_caught": 5,
       "bugs_planted": 12,
       "commit": "01996060d2c4c87bac390dc734926f39e1c62d99",
+      "run_id": "01a28888-851d-70c6-b2b4-067b96b2b02c",
+      "known_gaps": []
+    },
+    {
+      "version": "1.1.0",
+      "mold_version": 2,
+      "checks_passed": 20,
+      "checks_total": 20,
+      "bugs_caught": 5,
+      "bugs_planted": 12,
+      "commit": "236bcef99e11873f0abaf15d5e072db0c7215f64",
       "run_id": "01a28888-851d-70c6-b2b4-067b96b2b02c",
       "known_gaps": []
     }
