@@ -1,9 +1,9 @@
 {
   "product_id": "contract-check-shop-c89e0f0c",
-  "version": 1,
+  "version": 2,
   "client": "Contract check shop",
   "request": "Build an app that refunds what each ticket asks for and tells the customer.",
-  "order_id": "check-order-1",
+  "order_id": "check-change-1",
   "summary": "The app processes customer support tickets requesting refunds by checking the order's payment balance and refunding the requested amount up to what the customer paid. It then replies to the customer on the ticket and updates the ticket status.",
   "timezone": null,
   "kinds": [
@@ -74,6 +74,11 @@
       "id": "R7",
       "text": "Assume the usual case for any unstated detail (the item is as sold, no special deductions apply, and no human approval is required), and deduplicate incoming deliveries by request id and ticket id so a duplicate delivery never triggers a second refund.",
       "source": "default"
+    },
+    {
+      "id": "R8",
+      "text": "After processing a refund, post every refund in #approvals too.",
+      "source": "change:check-change-1"
     }
   ],
   "params": {
@@ -161,7 +166,13 @@
   "reply_style": null,
   "success": null,
   "examples": [],
-  "changes": [],
+  "changes": [
+    {
+      "what": "R8",
+      "was": "",
+      "now": "After processing a refund, post every refund in #approvals too."
+    }
+  ],
   "conversation": "conversations/contract-check-shop-c89e0f0c.jsonl",
   "tools": [
     {
@@ -264,5 +275,6 @@
       "mutating": true
     }
   ],
-  "notes": []
+  "notes": [],
+  "change_request": "From now on, post every refund in #approvals too."
 }

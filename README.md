@@ -2,7 +2,7 @@
 
 The app processes customer support tickets requesting refunds by checking the order's payment balance and refunding the requested amount up to what the customer paid. It then replies to the customer on the ticket and updates the ticket status.
 
-Version 1.0.0, built from `mold/mold.json` (mold version 1) by the Verified Delivery Harness. Nobody edits this repository by hand: the code is regenerated from the mold.
+Version 1.1.0, built from `mold/mold.json` (mold version 2) by the Verified Delivery Harness. Nobody edits this repository by hand: the code is regenerated from the mold.
 
 ## Rules
 
@@ -13,6 +13,7 @@ Version 1.0.0, built from `mold/mold.json` (mold version 1) by the Verified Deli
 - **R5** If the ticket is already merged (merged_into is present) or closed, do not issue a refund or call helpdesk_reply. _(source: default)_
 - **R6** If the order id is missing or payments_get returns order_unknown, or if the ticket does not state a valid positive refund amount, do not issue a refund; reply asking the customer for the missing detail and set the ticket status to pending. _(source: default)_
 - **R7** Assume the usual case for any unstated detail (the item is as sold, no special deductions apply, and no human approval is required), and deduplicate incoming deliveries by request id and ticket id so a duplicate delivery never triggers a second refund. _(source: default)_
+- **R8** After processing a refund, post every refund in #approvals too. _(source: change:check-change-1)_
 
 ## Decisions taken where nobody answered
 
@@ -24,10 +25,6 @@ Version 1.0.0, built from `mold/mold.json` (mold version 1) by the Verified Deli
 - **duplicate_tickets** Do not automatically merge tickets via helpdesk_merge; skip any ticket that already has merged_into set. Reason: No duplicate-ticket merge criteria were provided; merging incorrectly could close valid tickets.
 - **ticket_status_after_refund** Set ticket status to solved after issuing the refund and sending the reply. Reason: No post-refund status was specified; alternatives were leaving open or setting closed.
 - **idempotency** Track processed request ids and ticket ids so duplicate deliveries do not issue a second refund or reply. Reason: Prevent double-refunding on retried or duplicate webhook deliveries.
-
-## Gate
-
-17 of 17 checks passed. The checks are kept outside this repository.
 
 ## Layout
 

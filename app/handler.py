@@ -135,19 +135,25 @@ async def handle(ctx, kind, payload):
     if amount >= min_refund and amount > 0:
         reason = "R1, R3, R4" if capped else "R1, R4"
         await ctx.act("refund", "payments_refund", order_id=order_id, amount=amount, reason=reason)
+        await ctx.act(
+            "post:approvals",
+            "teamchat_post",
+            channel="#approvals",
+            text=f"Refunded {usd(amount)} for order {order_id} (ticket {ticket_id}). (Rule R8.)",
+        )
         if capped:
             reply_text = (
                 f"We have processed a refund of {usd(amount)} to your original payment method. "
                 f"Because your requested amount exceeded the remaining refundable balance, "
                 f"the refund was capped at what you paid. (Rules R1, R2, R3, R4.)"
             )
-            summary = f"refunded capped {usd(amount)} for order {order_id} (R1, R2, R3, R4)"
+            summary = f"refunded capped {usd(amount)} for order {order_id} (R1, R2, R3, R4, R8)"
         else:
             reply_text = (
                 f"We have processed your refund of {usd(amount)} to your original payment method. "
                 f"(Rules R1, R2, R4.)"
             )
-            summary = f"refunded {usd(amount)} for order {order_id} (R1, R2, R4)"
+            summary = f"refunded {usd(amount)} for order {order_id} (R1, R2, R4, R8)"
     else:
         reply_text = (
             "There is no remaining refundable balance on this order ($0.00 remaining), "
